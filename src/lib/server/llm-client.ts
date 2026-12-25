@@ -106,10 +106,15 @@ async function callProviderOnce(
     return json.content?.find((c) => c.type === "text")?.text ?? "";
   }
 
-  // Google Gemini
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-    model
-  )}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  // Google Gemini (supports both AI Studio `AIza...` and Vertex AI Express `AQ....` keys)
+  const isVertexExpressKey = apiKey.startsWith("AQ.");
+  const url = isVertexExpressKey
+    ? `https://aiplatform.googleapis.com/v1/publishers/google/models/${encodeURIComponent(
+        model
+      )}:generateContent?key=${encodeURIComponent(apiKey)}`
+    : `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+        model
+      )}:generateContent?key=${encodeURIComponent(apiKey)}`;
   const res = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -155,7 +160,11 @@ export async function parseWorkloadWithLlm(
         : rawProvider
       : "openai";
 
-  if (rawModel.toLowerCase().startsWith("gemini") || apiKey.startsWith("AIza")) {
+  if (
+    rawModel.toLowerCase().startsWith("gemini") ||
+    apiKey.startsWith("AIza") ||
+    apiKey.startsWith("AQ.")
+  ) {
     provider = "google";
   } else if (rawModel.toLowerCase().startsWith("claude") || apiKey.startsWith("sk-ant-")) {
     provider = "anthropic";
