@@ -8,6 +8,7 @@
 - Created all 13 required root documentation stubs matching the assignment specification.
 - Researched official provider pricing (2026-12-25) across OpenAI, Anthropic, Google Gemini, Mistral, DeepSeek, and Together AI (open-weight Llama), and built typed `src/data/models.ts` and `src/data/tiers.ts` with automated validation tests.
 - Built the pure deterministic cost engine in `src/engine/cost-engine.ts` (zero framework imports) with 6-step sequential lever math, Zod schemas in `src/lib/schemas/workload.ts`, and 12 new Vitest unit tests (16 total).
+- Built Phase 3 plain-English AI intake: `/api/intake` route handler with Upstash Redis rate limiting + atomic $5/day spend cap (in-memory fallback when Redis env vars are absent), provider-agnostic `llm-client.ts`, prompt-injection delimiter isolation, `WorkloadIntake` review/edit UI with `Inferred`/`From text` badges, `PROMPTS.md`, and 4 route tests (20 total).
 
 **Assumptions made:**
 - Chose **TokenTrim** as the product name for Meterline's LLM Cost Optimizer.
@@ -19,6 +20,7 @@
 - Used 5-minute TTL cache write rates for Anthropic and short-context (<=272k) rates for OpenAI as the standard baseline in `models.ts`.
 - Modeled prompt caching at a conservative 95% steady-state hit rate (5% write/miss) and applied caching strictly to the final chosen model(s) after downgrade and routing.
 - Assumed task-dependent easy-request routing splits (`30%` for chat/summarisation/RAG, `40%` for classification/extraction, `15%` for code/agentic), disabled when `qualityRequirement === "must_stay_frontier"`.
+- Reserved a conservative `$0.005` per `/api/intake` call against the `$5.00/day` global cap (atomic `INCRBY` in microdollars in Redis, with automatic rollback if over cap and an in-memory fallback for local dev/tests).
 
 **Learned:**
 - Separating `/src/engine` with zero framework imports from day one keeps the deterministic cost math cleanly isolated from Next.js and AI intake.
