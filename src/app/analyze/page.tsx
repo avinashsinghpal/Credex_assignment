@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import { Badge } from "@/components/ui/badge";
 import { DashboardHeader } from "@/components/layout/DashboardHeader";
 import { WorkloadCalculator } from "@/components/calculator/WorkloadCalculator";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -19,9 +20,7 @@ export default function AnalyzePage() {
         className="mx-auto flex w-full max-w-7xl flex-1 flex-col px-4 py-8 sm:px-6 sm:py-10"
       >
         <section className="mb-8 max-w-3xl space-y-2">
-          <span className="chip-primary inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold">
-            Free Deterministic Audit · No Login
-          </span>
+          <Badge variant="secondary">Free Deterministic Audit · No Login</Badge>
           <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
             Analyze your LLM workload
           </h1>

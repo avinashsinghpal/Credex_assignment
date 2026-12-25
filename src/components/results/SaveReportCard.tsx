@@ -17,17 +17,14 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { SPEND_BANDS } from "@/lib/schemas/report";
-import { addRecentReport } from "@/lib/recent-reports";
 import type { ValidatedWorkloadLine } from "@/lib/schemas/workload";
 
 export function SaveReportCard({
   lines,
-  annualSavings = 0,
   alertOnlyMode = false,
   showMeterlineCta = false,
 }: {
   lines: ValidatedWorkloadLine[];
-  annualSavings?: number;
   alertOnlyMode?: boolean;
   showMeterlineCta?: boolean;
 }) {
@@ -72,12 +69,6 @@ export function SaveReportCard({
 
       setSavedUrl(payload.data.reportUrl);
       setPublicPath(payload.data.publicPath);
-      addRecentReport({
-        id: payload.data.reportId,
-        publicPath: payload.data.publicPath,
-        annualSavings,
-        createdAt: new Date().toISOString(),
-      });
       toast.success(
         payload.data.emailSent
           ? "Report saved and emailed! Your shareable link is ready."

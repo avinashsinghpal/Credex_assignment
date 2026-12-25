@@ -16,10 +16,7 @@ export function DashboardHeader({ showNewAudit = false }: { showNewAudit?: boole
             href="/"
             className="flex items-center gap-2.5 rounded-md font-semibold tracking-tight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <span
-              className="flex h-8 w-8 items-center justify-center rounded-lg text-white"
-              style={{ backgroundColor: "var(--ds-primary)" }}
-            >
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
               <Terminal className="h-4 w-4" aria-hidden="true" />
             </span>
             <span>TokenTrim</span>

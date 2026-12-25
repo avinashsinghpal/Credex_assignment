@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowRight, ShieldCheck } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { DashboardHeader } from "@/components/layout/DashboardHeader";
 import { ResultsView } from "@/components/results/ResultsView";
 import { Card, CardContent } from "@/components/ui/card";
@@ -95,9 +96,7 @@ export default function SharedReportPage({
         <div className="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-border pb-6">
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="chip-info rounded-full px-2.5 py-0.5 text-xs font-semibold">
-                Shared Audit
-              </span>
+              <Badge variant="secondary">Shared Audit</Badge>
               <span className="flex items-center gap-1 text-xs text-muted-foreground">
                 <ShieldCheck className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
                 Read-only · Email &amp; company stripped
