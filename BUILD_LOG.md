@@ -7,6 +7,7 @@
 - Configured ESLint, Prettier, Vitest, `.env.example`, and `.github/workflows/ci.yml` (lint, type-check, and tests on push to `main`).
 - Created all 13 required root documentation stubs matching the assignment specification.
 - Researched official provider pricing (2026-12-25) across OpenAI, Anthropic, Google Gemini, Mistral, DeepSeek, and Together AI (open-weight Llama), and built typed `src/data/models.ts` and `src/data/tiers.ts` with automated validation tests.
+- Built the pure deterministic cost engine in `src/engine/cost-engine.ts` (zero framework imports) with 6-step sequential lever math, Zod schemas in `src/lib/schemas/workload.ts`, and 12 new Vitest unit tests (16 total).
 
 **Assumptions made:**
 - Chose **TokenTrim** as the product name for Meterline's LLM Cost Optimizer.
@@ -16,6 +17,8 @@
 - Selected Together AI instead of Groq for the hosted open-weight provider because Groq's Llama 3.1 8B / 3.3 70B models are currently gated behind Enterprise "Contact Sales" rather than public per-token pricing; marked Together AI Llama per-token prices as `UNVERIFIED` on the direct Together table (sourced via LiteLLM/AIPricing).
 - Recorded DeepSeek's 2 active API models (`deepseek-v4-pro` and `deepseek-flash`) at off-peak USD rates (`deepseek-chat` and `deepseek-reasoner` are retired).
 - Used 5-minute TTL cache write rates for Anthropic and short-context (<=272k) rates for OpenAI as the standard baseline in `models.ts`.
+- Modeled prompt caching at a conservative 95% steady-state hit rate (5% write/miss) and applied caching strictly to the final chosen model(s) after downgrade and routing.
+- Assumed task-dependent easy-request routing splits (`30%` for chat/summarisation/RAG, `40%` for classification/extraction, `15%` for code/agentic), disabled when `qualityRequirement === "must_stay_frontier"`.
 
 **Learned:**
 - Separating `/src/engine` with zero framework imports from day one keeps the deterministic cost math cleanly isolated from Next.js and AI intake.
