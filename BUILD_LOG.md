@@ -11,6 +11,7 @@
 - Built Phase 3 plain-English AI intake: `/api/intake` route handler with Upstash Redis rate limiting + atomic $5/day spend cap (in-memory fallback when Redis env vars are absent), provider-agnostic `llm-client.ts`, prompt-injection delimiter isolation, `WorkloadIntake` review/edit UI with `Inferred`/`From text` badges, `PROMPTS.md`, and 4 route tests (20 total).
 - Built Phase 4 multi-line workload form + results page: Zustand `persist` store, `react-hook-form` + Zod validation, grouped model picker, sliders with tooltips, emerald/slate fintech dark/light theme, lazy-loaded Recharts lever chart, per-line top-3 model comparisons, honesty/high-savings states, and expandable methodology section.
 - Built Phase 5 backend, sharing & abuse protection: Supabase SQL migration with RLS separating `reports` (public, zero PII) from `leads` (private), `POST /api/reports` with nanoid(12), honeypot, rate limiting, optional Turnstile, and Resend email, public `/r/[id]` page with dynamic `next/og` Open Graph image, and `SaveReportCard` lead form.
+- Completed Phase 6 documentation & QA: finished `README.md`, `ARCHITECTURE.md` (with 10k reports/day scaling plan), and drafted `GTM.md`, `UNIT_ECONOMICS.md`, `LANDING_COPY.md`, and `METRICS.md` for author review. Verified mobile Lighthouse scores on production build: Performance 96, Accessibility 100, Best Practices 100.
 
 **Assumptions made:**
 - Chose **TokenTrim** as the product name for Meterline's LLM Cost Optimizer.
