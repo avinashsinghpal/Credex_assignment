@@ -8,9 +8,10 @@ TokenTrim is a free LLM workload cost analyzer and optimizer built for engineeri
 - **Demo Video:** `TODO (add Loom/YouTube link)`
 
 ### Screenshots
-- `TODO: Screenshot 1 — Plain-English intake & review/edit screen with Inferred badges`
-- `TODO: Screenshot 2 — Results KPI cards, lever breakdown chart, and top-3 model table`
-- `TODO: Screenshot 3 — Public shareable report (/r/[id]) & dynamic Open Graph preview`
+- `TODO: Screenshot 1 — Dark landing page (/) with hero, 6 savings levers, and example preview`
+- `TODO: Screenshot 2 — Plain-English intake & review/edit screen (/analyze) with Inferred badges`
+- `TODO: Screenshot 3 — Analytics results dashboard (/analyze) with KPIs, verdict, lever chart, and top-3 table`
+- `TODO: Screenshot 4 — Public shareable report (/r/[id]) & dynamic Open Graph preview`
 
 ## Quick Start
 

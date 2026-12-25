@@ -12,6 +12,7 @@
 - Built Phase 4 multi-line workload form + results page: Zustand `persist` store, `react-hook-form` + Zod validation, grouped model picker, sliders with tooltips, emerald/slate fintech dark/light theme, lazy-loaded Recharts lever chart, per-line top-3 model comparisons, honesty/high-savings states, and expandable methodology section.
 - Built Phase 5 backend, sharing & abuse protection: Supabase SQL migration with RLS separating `reports` (public, zero PII) from `leads` (private), `POST /api/reports` with nanoid(12), honeypot, rate limiting, optional Turnstile, and Resend email, public `/r/[id]` page with dynamic `next/og` Open Graph image, and `SaveReportCard` lead form.
 - Completed Phase 6 documentation & QA: finished `README.md`, `ARCHITECTURE.md` (with 10k reports/day scaling plan), and drafted `GTM.md`, `UNIT_ECONOMICS.md`, `LANDING_COPY.md`, and `METRICS.md` for author review. Verified mobile Lighthouse scores on production build: Performance 96, Accessibility 100, Best Practices 100.
+- Redesigned `/` into a dark-first (`#0a0a0a`) landing page (Design System A) with Inter font, floating backdrop-blur header, CSS-only hero glow, 8 required sections, static OG image, and conditional device-history card; moved the interactive calculator + redesigned analytics dashboard (Design System B: `#00A1FF` / `#16CDC7`, 12-col grid, light/dark system theme, ranked lever split, top-3 table) to `/analyze` and `/r/[id]`. Verified mobile Lighthouse (`/` Perf 94–100, A11y 100, BP 100; `/analyze` Perf 87–96, A11y 96–100, BP 100) and added `results-helpers.test.ts` (27 tests total).
 
 **Assumptions made:**
 - Chose **TokenTrim** as the product name for Meterline's LLM Cost Optimizer.
@@ -24,6 +25,8 @@
 - Modeled prompt caching at a conservative 95% steady-state hit rate (5% write/miss) and applied caching strictly to the final chosen model(s) after downgrade and routing.
 - Assumed task-dependent easy-request routing splits (`30%` for chat/summarisation/RAG, `40%` for classification/extraction, `15%` for code/agentic), disabled when `qualityRequirement === "must_stay_frontier"`.
 - Reserved a conservative `$0.005` per `/api/intake` call against the `$5.00/day` global cap (atomic `INCRBY` in microdollars in Redis, with automatic rollback if over cap and an in-memory fallback for local dev/tests).
+- Used `#9aa7b8` for dark-mode muted text on `#1A2537` cards (ensuring >= 4.5:1 WCAG contrast) and darkened tinted-chip text via `color-mix(in oklab, <accent> 45-55%, black)` in light mode.
+- Pinned copyright year `2026` in `LandingFooter` to satisfy Next.js 16 Cache Components static prerendering of `/`.
 
 **Learned:**
 - Separating `/src/engine` with zero framework imports from day one keeps the deterministic cost math cleanly isolated from Next.js and AI intake.

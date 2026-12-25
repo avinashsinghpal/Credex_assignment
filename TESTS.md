@@ -18,3 +18,4 @@ npm test
 | `src/lib/schemas/workload.test.ts` | Phase 2/3: Zod schema validation of LLM intake output (valid multi-line, invalid modelId, out-of-range shares, missing inferred marker) (4 tests) | Active |
 | `src/app/api/intake/route.test.ts` | Phase 3: `/api/intake` route handler (support-bot + ticket-tagging 2-line parse, 1,500-char limit, 1-retry fallback on invalid JSON, daily spend cap pause) (4 tests) | Active |
 | `src/app/api/reports/route.test.ts` | Phase 5: `/api/reports` route handler (PII separation between `reports` and `leads`, honeypot silent drop, email validation) (3 tests) | Active |
+| `src/lib/results-helpers.test.ts` | Phase 6 UI: `formatUsd`, reduction percentage, verdict thresholds (`< $50`, `$50–$1,000`, `> $1,000`), and ranked lever split (4 tests) | Active |
