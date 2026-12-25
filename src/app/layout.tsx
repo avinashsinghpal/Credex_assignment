@@ -1,13 +1,12 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
-import { SiteHeader } from "@/components/SiteHeader";
+import { Geist_Mono, Inter } from "next/font/google";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-sans",
+const inter = Inter({
+  variable: "--font-inter",
   subsets: ["latin"],
 });
 
@@ -17,9 +16,24 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "TokenTrim — LLM Cost Optimizer by Meterline",
+  title: {
+    default: "TokenTrim — Cut Your LLM API Bill Without Guessing",
+    template: "%s | TokenTrim by Meterline",
+  },
   description:
-    "Analyze your LLM API spend and discover deterministic savings from model downgrades, routing, prompt caching, batching, and committed capacity.",
+    "Describe your LLM workload in plain English or enter it manually. Get a deterministic breakdown of model downgrades, routing, caching, batch, and committed capacity savings.",
+  openGraph: {
+    title: "TokenTrim — Cut Your LLM API Bill Without Guessing",
+    description:
+      "Deterministic LLM cost audit across 6 providers. Zero login, source-cited pricing, and shareable savings reports.",
+    type: "website",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "TokenTrim — Cut Your LLM API Bill Without Guessing",
+    description:
+      "Deterministic LLM cost audit across 6 providers. Zero login, source-cited pricing, and shareable savings reports.",
+  },
 };
 
 export default function RootLayout({
@@ -31,12 +45,22 @@ export default function RootLayout({
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${inter.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col bg-background text-foreground">
-        <ThemeProvider attribute="class" defaultTheme="dark" enableSystem disableTransitionOnChange>
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:rounded-full focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-black focus:shadow-lg"
+        >
+          Skip to main content
+        </a>
+        <ThemeProvider
+          attribute="class"
+          defaultTheme="system"
+          enableSystem
+          disableTransitionOnChange
+        >
           <TooltipProvider>
-            <SiteHeader />
             {children}
             <Toaster />
           </TooltipProvider>
