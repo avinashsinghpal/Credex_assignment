@@ -32,26 +32,46 @@ async function callProviderOnce(
   const signal = AbortSignal.timeout(INTAKE_TIMEOUT_MS);
 
   if (provider === "openai") {
-    const res = await fetch("https://api.openai.com/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${apiKey}`,
-      },
-      body: JSON.stringify({
+    const baseUrl = process.env.LLM_BASE_URL?.trim().replace(/\/$/, "") || "https://api.openai.com/v1";
+    const endpoint = `${baseUrl}/chat/completions`;
+    const sendOpenAi = async (useMaxCompletionTokens: boolean) => {
+      const payload: Record<string, unknown> = {
         model,
-        temperature: 0,
-        max_tokens: INTAKE_MAX_TOKENS,
         response_format: { type: "json_object" },
         messages: [
           { role: "system", content: systemPrompt },
           { role: "user", content: userPrompt },
         ],
-      }),
-      signal,
-    });
+      };
+      if (useMaxCompletionTokens) {
+        payload.max_completion_tokens = INTAKE_MAX_TOKENS;
+      } else {
+        payload.temperature = 0;
+        payload.max_tokens = INTAKE_MAX_TOKENS;
+      }
+      return fetch(endpoint, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify(payload),
+        signal,
+      });
+    };
+
+    let res = await sendOpenAi(false);
+    if (res.status === 400) {
+      const errText = await res.text();
+      if (/max_completion_tokens|max_tokens|temperature/i.test(errText)) {
+        res = await sendOpenAi(true);
+      } else {
+        throw new Error(`OpenAI error 400: ${errText.slice(0, 240)}`);
+      }
+    }
     if (!res.ok) {
-      throw new Error(`OpenAI error ${res.status}`);
+      const errText = await res.text().catch(() => "");
+      throw new Error(`OpenAI error ${res.status}: ${errText.slice(0, 240)}`);
     }
     const json = (await res.json()) as {
       choices?: Array<{ message?: { content?: string } }>;
@@ -77,7 +97,8 @@ async function callProviderOnce(
       signal,
     });
     if (!res.ok) {
-      throw new Error(`Anthropic error ${res.status}`);
+      const errText = await res.text().catch(() => "");
+      throw new Error(`Anthropic error ${res.status}: ${errText.slice(0, 240)}`);
     }
     const json = (await res.json()) as {
       content?: Array<{ type?: string; text?: string }>;
@@ -104,7 +125,8 @@ async function callProviderOnce(
     signal,
   });
   if (!res.ok) {
-    throw new Error(`Gemini error ${res.status}`);
+    const errText = await res.text().catch(() => "");
+    throw new Error(`Gemini error ${res.status}: ${errText.slice(0, 240)}`);
   }
   const json = (await res.json()) as {
     candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
@@ -148,6 +170,7 @@ export async function parseWorkloadWithLlm(
       if (validated.success) {
         return { ok: true, data: validated.data };
       }
+      console.error("[intake] Zod validation failed:", validated.error.issues);
       if (attempt === maxAttempts) {
         return {
           ok: false,
@@ -157,6 +180,7 @@ export async function parseWorkloadWithLlm(
         };
       }
     } catch (err) {
+      console.error(`[intake] Attempt ${attempt} failed (${provider}/${model}):`, err);
       const isTimeout = err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError");
       if (attempt === maxAttempts) {
         return {

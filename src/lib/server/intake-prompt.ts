@@ -3,7 +3,7 @@ import { TASK_TYPES } from "@/data/tiers";
 
 export const MAX_INTAKE_CHARS = 1500;
 export const MIN_INTAKE_CHARS = 10;
-export const INTAKE_MAX_TOKENS = 900;
+export const INTAKE_MAX_TOKENS = 1500;
 export const INTAKE_TIMEOUT_MS = 10_000;
 
 export function sanitizeWorkloadDescription(raw: string): string {
