@@ -29,8 +29,7 @@ export function LandingFooter() {
       <div className="border-t border-white/10">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-6 py-8 text-sm text-neutral-400 sm:flex-row">
           <p>
-            &copy; {new Date().getFullYear()} TokenTrim. Meterline is a fictional company created
-            for this assignment.
+            &copy; 2026 TokenTrim. Meterline is a fictional company created for this assignment.
           </p>
           <div className="flex items-center gap-6">
             <Link href="/analyze" className="hover:text-white">

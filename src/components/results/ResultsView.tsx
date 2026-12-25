@@ -1,9 +1,16 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { ArrowRight, Bell, CheckCircle2, ChevronDown, Sparkles, TrendingDown } from "lucide-react";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
+import {
+  ArrowRight,
+  Bell,
+  CheckCircle2,
+  DollarSign,
+  Info,
+  PiggyBank,
+  Sparkles,
+  TrendingDown,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -16,22 +23,20 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import type { WorkloadAnalysisResult } from "@/engine";
+import {
+  formatUsd,
+  getRankedLeverSplit,
+  getSavingsReductionPercent,
+  getVerdictTier,
+} from "@/lib/results-helpers";
 
 const LeverSavingsChart = dynamic(
   () => import("./LeverSavingsChart").then((m) => m.LeverSavingsChart),
   {
     ssr: false,
-    loading: () => <Skeleton className="h-[260px] w-full rounded-lg" />,
+    loading: () => <Skeleton className="h-[296px] w-full rounded-xl" />,
   }
 );
-
-function formatUsd(amount: number): string {
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-    maximumFractionDigits: amount >= 100 ? 0 : 2,
-  }).format(amount);
-}
 
 export function ResultsView({
   result,
@@ -42,251 +47,407 @@ export function ResultsView({
   footerSlot?: React.ReactNode;
   onLowSavingsNotifyClick?: () => void;
 }) {
-  const reductionPct =
-    result.totalCurrentMonthly > 0
-      ? Math.round((result.totalMonthlySavings / result.totalCurrentMonthly) * 100)
-      : 0;
+  const reductionPct = getSavingsReductionPercent(
+    result.totalCurrentMonthly,
+    result.totalMonthlySavings
+  );
+  const verdict = getVerdictTier(result.totalMonthlySavings);
+  const rankedLevers = getRankedLeverSplit(result.leverTotals, result.totalMonthlySavings);
+  const primaryLine = result.lines[0];
 
   return (
     <section
       id="results-section"
       aria-label="Cost optimization results"
       aria-live="polite"
-      className="space-y-6 pt-4"
+      className="space-y-6 pt-2"
     >
-      {/* Headline KPI Cards */}
-      <div className="grid gap-4 sm:grid-cols-3">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription>Current monthly spend</CardDescription>
-            <CardTitle className="font-mono text-3xl tabular-nums">
-              {formatUsd(result.totalCurrentMonthly)}
-              <span className="text-sm font-normal text-muted-foreground">/mo</span>
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="text-xs text-muted-foreground">
-            List-price baseline across {result.lines.length} workload{" "}
-            {result.lines.length === 1 ? "line" : "lines"}
-          </CardContent>
-        </Card>
-
-        <Card className="border-primary/40">
-          <CardHeader className="pb-2">
-            <div className="flex items-center justify-between gap-2">
-              <CardDescription>Optimised monthly spend</CardDescription>
-              {reductionPct > 0 && (
-                <Badge className="font-mono tabular-nums">-{reductionPct}%</Badge>
-              )}
-            </div>
-            <CardTitle className="font-mono text-3xl text-primary tabular-nums">
-              {formatUsd(result.totalOptimisedMonthly)}
-              <span className="text-sm font-normal text-muted-foreground">/mo</span>
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="text-xs text-muted-foreground">
-            After model, routing, cache, batch &amp; 20% committed discount
-          </CardContent>
-        </Card>
-
-        <Card className="bg-accent/35">
-          <CardHeader className="pb-2">
-            <CardDescription>Projected annual savings</CardDescription>
-            <CardTitle className="flex items-center gap-2 font-mono text-3xl text-primary tabular-nums">
-              <TrendingDown className="h-6 w-6 shrink-0" aria-hidden="true" />
-              {formatUsd(result.totalAnnualSavings)}
-              <span className="text-sm font-normal text-muted-foreground">/yr</span>
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="text-xs text-muted-foreground">
-            {formatUsd(result.totalMonthlySavings)} saved every month
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Honesty State (< $50/month) */}
-      {result.isLowSavings && (
-        <Alert>
-          <CheckCircle2 className="h-4 w-4 text-primary" />
-          <AlertTitle>Your stack is already lean</AlertTitle>
-          <AlertDescription className="mt-1 flex flex-wrap items-center justify-between gap-3">
-            <span>
-              Your estimated savings are under $50/month ({formatUsd(result.totalMonthlySavings)}
-              /mo). We won&apos;t invent savings where none exist—migration overhead likely
-              outweighs the gain right now.
-            </span>
-            {onLowSavingsNotifyClick && (
-              <Button type="button" variant="outline" size="sm" onClick={onLowSavingsNotifyClick}>
-                <Bell className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
-                Tell me when prices drop for my stack
-              </Button>
-            )}
-          </AlertDescription>
-        </Alert>
-      )}
-
-      {/* High-Savings Meterline CTA (> $1,000/month) */}
-      {result.showMeterlineCta && (
-        <Card className="border-primary/50 bg-gradient-to-r from-primary/10 via-accent/30 to-background">
-          <CardContent className="flex flex-col justify-between gap-4 p-6 sm:flex-row sm:items-center">
-            <div className="space-y-1">
-              <div className="flex items-center gap-2">
-                <Badge>Meterline Committed Capacity</Badge>
-                <span className="font-mono text-xs text-primary tabular-nums">
-                  {formatUsd(result.totalAnnualSavings)}/yr opportunity
-                </span>
+      {/* 1200x630-friendly Top Section: Row 1 KPIs + Row 2 Verdict */}
+      <div className="space-y-6">
+        {/* Row 1: Three KPI Cards (12-col grid) */}
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-12">
+          <Card className="rounded-xl border shadow-sm md:col-span-4">
+            <CardHeader className="flex flex-row items-start justify-between gap-4 pb-2">
+              <div>
+                <CardDescription>Current monthly spend</CardDescription>
+                <CardTitle className="mt-1 font-mono text-3xl font-bold tabular-nums">
+                  {formatUsd(result.totalCurrentMonthly)}
+                  <span className="text-sm font-normal text-muted-foreground">/mo</span>
+                </CardTitle>
               </div>
-              <h3 className="text-lg font-semibold">
-                Capture these savings automatically with Meterline
-              </h3>
-              <p className="max-w-2xl text-sm text-muted-foreground">
-                Your workload qualifies for Meterline&apos;s 20% committed-use API capacity plus our
-                zero-code routing gateway that sends easy requests to small models automatically.
-              </p>
-            </div>
-            <a
-              href="#save-report"
-              className="inline-flex shrink-0 items-center justify-center rounded-md bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <Sparkles className="mr-2 h-4 w-4" aria-hidden="true" />
-              Save report &amp; book call
-            </a>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Lever Contribution Chart */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-lg">Savings by optimization lever</CardTitle>
-          <CardDescription>
-            Applied sequentially so no two levers double-count the same token spend.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <LeverSavingsChart leverTotals={result.leverTotals} />
-        </CardContent>
-      </Card>
-
-      {/* Per-Line Breakdown & Top-3 Model Options */}
-      <div className="space-y-4">
-        <h3 className="text-lg font-semibold">Per-workload breakdown</h3>
-        {result.lines.map((line) => (
-          <Card key={line.id}>
-            <CardHeader className="pb-3">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <CardTitle className="text-base">{line.label}</CardTitle>
-                  <div className="mt-1.5 flex flex-wrap items-center gap-2 text-sm">
-                    <span className="font-mono text-muted-foreground">
-                      {line.currentModelName} ({formatUsd(line.currentMonthlyCost)}/mo)
-                    </span>
-                    <ArrowRight className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
-                    <span className="font-mono font-medium text-primary">
-                      {line.recommendedModelName}
-                      {line.routedSmallModelName
-                        ? ` + ${Math.round(line.routedShare * 100)}% ${line.routedSmallModelName}`
-                        : ""}
-                    </span>
-                  </div>
-                </div>
-                <div className="text-right">
-                  <div className="font-mono text-lg font-semibold text-primary tabular-nums">
-                    -{formatUsd(line.totalMonthlySavings)}/mo
-                  </div>
-                  <div className="font-mono text-xs text-muted-foreground tabular-nums">
-                    Optimised: {formatUsd(line.optimisedMonthlyCost)}/mo
-                  </div>
-                </div>
-              </div>
-              <p className="mt-2 text-sm text-muted-foreground">{line.reason}</p>
+              <span
+                className="chip-info flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
+                aria-hidden="true"
+              >
+                <DollarSign className="h-5 w-5" />
+              </span>
             </CardHeader>
-            <CardContent>
-              <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Top 3 Eligible Models</TableHead>
-                      <TableHead>Tier</TableHead>
-                      <TableHead className="text-right">Input / Output (1M)</TableHead>
-                      <TableHead className="text-right">Est. List Cost</TableHead>
-                      <TableHead>Trade-off</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {line.topThreeOptions.map((opt) => (
-                      <TableRow key={opt.modelId}>
-                        <TableCell className="font-medium">
-                          {opt.displayName}
-                          <div className="text-xs text-muted-foreground">{opt.providerName}</div>
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant={opt.tier === 1 ? "default" : "secondary"}>
-                            Tier {opt.tier}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-right font-mono text-xs tabular-nums">
-                          ${opt.inputPricePer1M.toFixed(2)} / ${opt.outputPricePer1M.toFixed(2)}
-                        </TableCell>
-                        <TableCell className="text-right font-mono tabular-nums">
-                          {formatUsd(opt.monthlyListCost)}/mo
-                        </TableCell>
-                        <TableCell className="max-w-xs text-xs text-muted-foreground">
-                          {opt.tradeOff}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
+            <CardContent className="text-xs text-muted-foreground">
+              List-price baseline across {result.lines.length} workload{" "}
+              {result.lines.length === 1 ? "line" : "lines"}
             </CardContent>
           </Card>
-        ))}
+
+          <Card className="rounded-xl border shadow-sm md:col-span-4">
+            <CardHeader className="flex flex-row items-start justify-between gap-4 pb-2">
+              <div>
+                <div className="flex items-center gap-2">
+                  <CardDescription>Optimised monthly spend</CardDescription>
+                  {reductionPct > 0 && (
+                    <span className="chip-success rounded-full px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums">
+                      -{reductionPct}%
+                    </span>
+                  )}
+                </div>
+                <CardTitle className="mt-1 font-mono text-3xl font-bold tabular-nums">
+                  {formatUsd(result.totalOptimisedMonthly)}
+                  <span className="text-sm font-normal text-muted-foreground">/mo</span>
+                </CardTitle>
+              </div>
+              <span
+                className="chip-secondary flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
+                aria-hidden="true"
+              >
+                <TrendingDown className="h-5 w-5" />
+              </span>
+            </CardHeader>
+            <CardContent className="text-xs text-muted-foreground">
+              After downgrade, routing, cache, batch &amp; 20% committed discount
+            </CardContent>
+          </Card>
+
+          <Card
+            className="rounded-xl border border-primary/30 shadow-sm md:col-span-4"
+            style={{
+              backgroundColor: "color-mix(in oklab, var(--ds-primary) 8%, var(--card))",
+            }}
+          >
+            <CardHeader className="flex flex-row items-start justify-between gap-4 pb-2">
+              <div>
+                <div className="flex items-center gap-2">
+                  <CardDescription className="font-medium text-foreground/80">
+                    Annual savings
+                  </CardDescription>
+                  {reductionPct > 0 && (
+                    <span className="chip-primary rounded-full px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums">
+                      {reductionPct}% reduced
+                    </span>
+                  )}
+                </div>
+                <CardTitle className="mt-1 font-mono text-3xl font-bold tabular-nums">
+                  {formatUsd(result.totalAnnualSavings)}
+                  <span className="text-sm font-normal text-muted-foreground">/yr</span>
+                </CardTitle>
+              </div>
+              <span
+                className="chip-primary flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
+                aria-hidden="true"
+              >
+                <PiggyBank className="h-5 w-5" />
+              </span>
+            </CardHeader>
+            <CardContent className="font-mono text-xs text-muted-foreground tabular-nums">
+              {formatUsd(result.totalMonthlySavings)} saved every month
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Row 2: Full-width Verdict Banner */}
+        <Card
+          className={
+            verdict.kind === "high"
+              ? "rounded-xl border border-primary/40 shadow-sm"
+              : "rounded-xl border shadow-sm"
+          }
+          style={
+            verdict.kind === "high"
+              ? { backgroundColor: "color-mix(in oklab, var(--ds-primary) 7%, var(--card))" }
+              : undefined
+          }
+        >
+          <CardContent className="flex flex-col justify-between gap-4 p-6 sm:flex-row sm:items-center">
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <span
+                  className={
+                    verdict.kind === "high"
+                      ? "chip-primary rounded-full px-2.5 py-0.5 text-xs font-semibold"
+                      : verdict.kind === "moderate"
+                        ? "chip-info rounded-full px-2.5 py-0.5 text-xs font-semibold"
+                        : "chip-success rounded-full px-2.5 py-0.5 text-xs font-semibold"
+                  }
+                >
+                  {verdict.badge}
+                </span>
+              </div>
+              <h2 className="text-lg font-semibold">{verdict.headline}</h2>
+              <p className="max-w-3xl text-sm text-muted-foreground">{verdict.body}</p>
+            </div>
+
+            {verdict.kind === "high" && (
+              <a
+                href="#save-report"
+                className="inline-flex shrink-0 items-center justify-center rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <Sparkles className="mr-2 h-4 w-4" aria-hidden="true" />
+                {verdict.ctaLabel}
+              </a>
+            )}
+
+            {verdict.kind === "low" && onLowSavingsNotifyClick && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="shrink-0"
+                onClick={onLowSavingsNotifyClick}
+              >
+                <Bell className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                {verdict.ctaLabel}
+              </Button>
+            )}
+          </CardContent>
+        </Card>
       </div>
 
-      {/* Expandable Methodology & Assumptions */}
-      <details className="group rounded-lg border border-border bg-card p-4 text-sm">
-        <summary className="flex cursor-pointer list-none items-center justify-between font-medium">
-          <span>How we calculated this (methodology &amp; assumptions)</span>
-          <ChevronDown
-            className="h-4 w-4 text-muted-foreground transition-transform group-open:rotate-180"
-            aria-hidden="true"
-          />
-        </summary>
-        <div className="mt-3 space-y-2 text-muted-foreground">
-          <p>
-            Levers are applied in a strict 6-step order so savings never double-count:{" "}
-            <strong>1. Current list cost</strong> &rarr; <strong>2. Model downgrade</strong> (cheapest
-            model meeting your quality tier) &rarr; <strong>3. Smart routing</strong> &rarr;{" "}
-            <strong>4. Prompt caching</strong> (on the final chosen model(s) only, never on a
-            replaced model) &rarr; <strong>5. Batch API</strong> (on remaining batch-eligible
-            traffic) &rarr; <strong>6. Committed capacity</strong>.
-          </p>
-          <ul className="list-disc space-y-1 pl-5">
-            <li>
-              <strong>Committed capacity discount:</strong> Flat{" "}
-              {Math.round(result.assumptions.committedCapacityDiscount * 100)}% off remaining spend
-              via Meterline committed-use contracts.
-            </li>
-            <li>
-              <strong>Prompt caching hit rate:</strong>{" "}
-              {Math.round(result.assumptions.cacheHitRate * 100)}% steady-state cache hit rate on
-              your repeated prefix share (5% billed at cache write/miss rates).
-            </li>
-            <li>
-              <strong>Routing split:</strong> Disabled when &ldquo;Must stay frontier&rdquo; is
-              selected; otherwise routes{" "}
-              {Math.round(result.assumptions.routingEasyShareByTask.chat * 100)}% of chat/RAG/summary,{" "}
-              {Math.round(
-                result.assumptions.routingEasyShareByTask.classification_extraction * 100
-              )}
-              % of classification, and{" "}
-              {Math.round(result.assumptions.routingEasyShareByTask.code_generation * 100)}% of
-              code/agentic requests to the cheapest Tier 3 model.
-            </li>
-          </ul>
-        </div>
-      </details>
+      {/* Row 3: 8-col Lever Chart + 4-col Ranked Savings Split */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <Card className="rounded-xl border shadow-sm lg:col-span-8">
+          <CardHeader>
+            <CardTitle className="text-base font-semibold">Savings by optimization lever</CardTitle>
+            <CardDescription>
+              Sequential attribution ensures zero double-counting across levers.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <LeverSavingsChart leverTotals={result.leverTotals} />
+          </CardContent>
+        </Card>
 
+        <Card className="rounded-xl border shadow-sm lg:col-span-4">
+          <CardHeader>
+            <CardTitle className="text-base font-semibold">Savings split</CardTitle>
+            <CardDescription>Ranked contribution to monthly savings.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {rankedLevers.map((item) => (
+              <div key={item.key} className="space-y-1.5">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-medium text-foreground">{item.label}</span>
+                  <span className="font-mono text-muted-foreground tabular-nums">
+                    {formatUsd(item.amount)} ({Math.round(item.percentOfSavings)}%)
+                  </span>
+                </div>
+                <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+                  <div
+                    className="h-full rounded-full transition-all duration-300 motion-reduce:transition-none"
+                    style={{
+                      width: `${Math.min(100, Math.max(0, item.percentOfSavings))}%`,
+                      backgroundColor: item.colorVar,
+                    }}
+                  />
+                </div>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Row 4: Full-width Per-Line Breakdown */}
+      <div className="space-y-4">
+        <h2 className="text-lg font-semibold">Per-line breakdown</h2>
+        <div className="space-y-4">
+          {result.lines.map((line) => (
+            <Card key={line.id} className="rounded-xl border shadow-sm">
+              <CardHeader className="pb-3">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <CardTitle className="text-base font-semibold">{line.label}</CardTitle>
+                    <div className="mt-1.5 flex flex-wrap items-center gap-2 text-sm">
+                      <span className="font-mono text-muted-foreground">
+                        {line.currentModelName} ({formatUsd(line.currentMonthlyCost)}/mo)
+                      </span>
+                      <ArrowRight className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+                      <span className="chip-primary rounded-md px-2 py-0.5 font-mono text-xs font-semibold">
+                        {line.recommendedModelName}
+                        {line.routedSmallModelName
+                          ? ` + ${Math.round(line.routedShare * 100)}% ${line.routedSmallModelName}`
+                          : ""}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <div className="font-mono text-lg font-bold tabular-nums">
+                      -{formatUsd(line.totalMonthlySavings)}/mo
+                    </div>
+                    <div className="font-mono text-xs text-muted-foreground tabular-nums">
+                      Optimised: {formatUsd(line.optimisedMonthlyCost)}/mo
+                    </div>
+                  </div>
+                </div>
+              </CardHeader>
+              <CardContent className="space-y-3 pt-0">
+                <p className="text-sm text-muted-foreground">{line.reason}</p>
+                <div className="flex flex-wrap gap-2 text-[11px]">
+                  <span className="chip-primary rounded-full px-2.5 py-0.5 font-mono tabular-nums">
+                    Downgrade: {formatUsd(line.leverSavings.downgrade)}
+                  </span>
+                  <span className="chip-secondary rounded-full px-2.5 py-0.5 font-mono tabular-nums">
+                    Routing: {formatUsd(line.leverSavings.routing)}
+                  </span>
+                  <span className="chip-success rounded-full px-2.5 py-0.5 font-mono tabular-nums">
+                    Caching: {formatUsd(line.leverSavings.caching)}
+                  </span>
+                  <span className="chip-warning rounded-full px-2.5 py-0.5 font-mono tabular-nums">
+                    Batch: {formatUsd(line.leverSavings.batch)}
+                  </span>
+                  <span className="chip-info rounded-full px-2.5 py-0.5 font-mono tabular-nums">
+                    Committed: {formatUsd(line.leverSavings.committedCapacity)}
+                  </span>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      </div>
+
+      {/* Row 5: 8-col Top-3 Model Comparison Table + 4-col How We Calculated This */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <Card className="rounded-xl border shadow-sm lg:col-span-8">
+          <CardHeader>
+            <CardTitle className="text-base font-semibold">
+              Top 3 eligible models{primaryLine ? ` (${primaryLine.label})` : ""}
+            </CardTitle>
+            <CardDescription>
+              Ranked by monthly list cost for models meeting your quality requirement.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {result.lines.map((line, idx) => (
+              <div key={line.id} className={idx > 0 ? "mt-6 border-t border-border pt-6" : ""}>
+                {result.lines.length > 1 && (
+                  <p className="mb-2 text-xs font-semibold text-muted-foreground">{line.label}</p>
+                )}
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Model</TableHead>
+                        <TableHead>Quality Tier</TableHead>
+                        <TableHead className="text-right">$/1M (In / Out)</TableHead>
+                        <TableHead className="text-right">Est. List Cost</TableHead>
+                        <TableHead>Trade-off</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {line.topThreeOptions.map((opt) => {
+                        const isRecommended = opt.modelId === line.recommendedModelId;
+                        return (
+                          <TableRow
+                            key={opt.modelId}
+                            className={isRecommended ? "bg-accent/40" : undefined}
+                          >
+                            <TableCell className="font-medium">
+                              <div className="flex items-center gap-2">
+                                <span>{opt.displayName}</span>
+                                {isRecommended && (
+                                  <span className="chip-success inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold">
+                                    <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                                    Recommended
+                                  </span>
+                                )}
+                              </div>
+                              <div className="text-xs text-muted-foreground">
+                                {opt.providerName}
+                              </div>
+                            </TableCell>
+                            <TableCell>
+                              <span
+                                className={
+                                  opt.tier === 1
+                                    ? "chip-primary rounded-full px-2.5 py-0.5 text-xs font-semibold"
+                                    : opt.tier === 2
+                                      ? "chip-info rounded-full px-2.5 py-0.5 text-xs font-semibold"
+                                      : "chip-secondary rounded-full px-2.5 py-0.5 text-xs font-semibold"
+                                }
+                              >
+                                Tier {opt.tier}
+                              </span>
+                            </TableCell>
+                            <TableCell className="text-right font-mono text-xs tabular-nums">
+                              ${opt.inputPricePer1M.toFixed(2)} / ${opt.outputPricePer1M.toFixed(2)}
+                            </TableCell>
+                            <TableCell className="text-right font-mono tabular-nums">
+                              {formatUsd(opt.monthlyListCost)}/mo
+                            </TableCell>
+                            <TableCell className="max-w-xs text-xs text-muted-foreground">
+                              {opt.tradeOff}
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
+                    </TableBody>
+                  </Table>
+                </div>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+
+        <Card className="rounded-xl border shadow-sm lg:col-span-4">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base font-semibold">
+              <Info className="h-4 w-4 text-primary" aria-hidden="true" />
+              How we calculated this
+            </CardTitle>
+            <CardDescription>Fixed lever order &amp; explicit assumptions.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4 text-xs leading-relaxed text-muted-foreground">
+            <div>
+              <p className="font-semibold text-foreground">1. Fixed 6-step order</p>
+              <p className="mt-1">
+                Current list cost &rarr; Model downgrade &rarr; Smart routing &rarr; Prompt caching
+                (final model only) &rarr; Batch API &rarr; Committed capacity.
+              </p>
+            </div>
+            <div>
+              <p className="font-semibold text-foreground">2. Routing split assumption</p>
+              <p className="mt-1">
+                Disabled when &ldquo;Must stay frontier&rdquo; is chosen. Otherwise routes{" "}
+                {Math.round(result.assumptions.routingEasyShareByTask.chat * 100)}% of
+                chat/RAG/summary,{" "}
+                {Math.round(
+                  result.assumptions.routingEasyShareByTask.classification_extraction * 100
+                )}
+                % of classification, and{" "}
+                {Math.round(result.assumptions.routingEasyShareByTask.code_generation * 100)}% of
+                code/agentic traffic to Tier 3.
+              </p>
+            </div>
+            <div>
+              <p className="font-semibold text-foreground">3. Caching &amp; committed capacity</p>
+              <p className="mt-1">
+                Assumes a {Math.round(result.assumptions.cacheHitRate * 100)}% steady-state cache
+                hit rate on repeated prefixes, and a flat{" "}
+                {Math.round(result.assumptions.committedCapacityDiscount * 100)}% Meterline
+                committed-capacity discount on remaining spend.
+              </p>
+            </div>
+            <div className="border-t border-border pt-3">
+              <a
+                href="https://github.com/avinashsinghpal/Credex_assignment/blob/main/PRICING_SOURCES.md"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-foreground underline underline-offset-4 hover:opacity-80"
+              >
+                View verified pricing sources &rarr;
+              </a>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Row 6: Actions Card (Save/Share or Run Your Own) */}
       {footerSlot}
     </section>
   );

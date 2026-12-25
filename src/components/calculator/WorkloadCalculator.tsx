@@ -583,6 +583,7 @@ export function WorkloadCalculator() {
           footerSlot={
             <SaveReportCard
               lines={watchedLines}
+              annualSavings={analysisResult.totalAnnualSavings}
               alertOnlyMode={alertOnlyMode || analysisResult.isLowSavings}
               showMeterlineCta={analysisResult.showMeterlineCta}
             />
