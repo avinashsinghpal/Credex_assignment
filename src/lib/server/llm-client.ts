@@ -1,0 +1,178 @@
+import { IntakeResponseSchema, type IntakeResponse } from "@/lib/schemas/workload";
+import {
+  INTAKE_MAX_TOKENS,
+  INTAKE_TIMEOUT_MS,
+  buildIntakeSystemPrompt,
+  buildIntakeUserPrompt,
+} from "./intake-prompt";
+
+export type LlmProvider = "openai" | "anthropic" | "google";
+
+export type IntakeCallResult =
+  | { ok: true; data: IntakeResponse }
+  | {
+      ok: false;
+      code: "AI_DISABLED" | "TIMEOUT" | "INVALID_OUTPUT" | "PROVIDER_ERROR";
+      message: string;
+    };
+
+function stripJsonFences(raw: string): string {
+  const trimmed = raw.trim();
+  const fenceMatch = trimmed.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
+  return fenceMatch ? fenceMatch[1].trim() : trimmed;
+}
+
+async function callProviderOnce(
+  provider: LlmProvider,
+  model: string,
+  apiKey: string,
+  systemPrompt: string,
+  userPrompt: string
+): Promise<string> {
+  const signal = AbortSignal.timeout(INTAKE_TIMEOUT_MS);
+
+  if (provider === "openai") {
+    const res = await fetch("https://api.openai.com/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({
+        model,
+        temperature: 0,
+        max_tokens: INTAKE_MAX_TOKENS,
+        response_format: { type: "json_object" },
+        messages: [
+          { role: "system", content: systemPrompt },
+          { role: "user", content: userPrompt },
+        ],
+      }),
+      signal,
+    });
+    if (!res.ok) {
+      throw new Error(`OpenAI error ${res.status}`);
+    }
+    const json = (await res.json()) as {
+      choices?: Array<{ message?: { content?: string } }>;
+    };
+    return json.choices?.[0]?.message?.content ?? "";
+  }
+
+  if (provider === "anthropic") {
+    const res = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-api-key": apiKey,
+        "anthropic-version": "2023-06-01",
+      },
+      body: JSON.stringify({
+        model,
+        max_tokens: INTAKE_MAX_TOKENS,
+        temperature: 0,
+        system: systemPrompt,
+        messages: [{ role: "user", content: userPrompt }],
+      }),
+      signal,
+    });
+    if (!res.ok) {
+      throw new Error(`Anthropic error ${res.status}`);
+    }
+    const json = (await res.json()) as {
+      content?: Array<{ type?: string; text?: string }>;
+    };
+    return json.content?.find((c) => c.type === "text")?.text ?? "";
+  }
+
+  // Google Gemini
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+    model
+  )}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: systemPrompt }] },
+      contents: [{ role: "user", parts: [{ text: userPrompt }] }],
+      generationConfig: {
+        temperature: 0,
+        maxOutputTokens: INTAKE_MAX_TOKENS,
+        responseMimeType: "application/json",
+      },
+    }),
+    signal,
+  });
+  if (!res.ok) {
+    throw new Error(`Gemini error ${res.status}`);
+  }
+  const json = (await res.json()) as {
+    candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+  };
+  return json.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
+}
+
+export async function parseWorkloadWithLlm(
+  sanitizedDescription: string
+): Promise<IntakeCallResult> {
+  const apiKey = process.env.LLM_API_KEY?.trim();
+  if (!apiKey) {
+    return {
+      ok: false,
+      code: "AI_DISABLED",
+      message: "AI intake is not configured on this server. Please use the manual form below.",
+    };
+  }
+
+  const rawProvider = (process.env.LLM_PROVIDER ?? "openai").toLowerCase();
+  const provider: LlmProvider =
+    rawProvider === "anthropic" || rawProvider === "google" ? rawProvider : "openai";
+  const defaultModel =
+    provider === "anthropic"
+      ? "claude-haiku-5-5"
+      : provider === "google"
+        ? "gemini-3.1-flash-lite"
+        : "gpt-6-luna";
+  const model = process.env.LLM_MODEL?.trim() || defaultModel;
+
+  const systemPrompt = buildIntakeSystemPrompt();
+  const userPrompt = buildIntakeUserPrompt(sanitizedDescription);
+
+  const maxAttempts = 2; // Initial call + at most 1 retry
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    try {
+      const rawText = await callProviderOnce(provider, model, apiKey, systemPrompt, userPrompt);
+      const cleaned = stripJsonFences(rawText);
+      const parsedJson: unknown = JSON.parse(cleaned);
+      const validated = IntakeResponseSchema.safeParse(parsedJson);
+      if (validated.success) {
+        return { ok: true, data: validated.data };
+      }
+      if (attempt === maxAttempts) {
+        return {
+          ok: false,
+          code: "INVALID_OUTPUT",
+          message:
+            "AI intake returned an unexpected structure. Please review or enter your workload manually.",
+        };
+      }
+    } catch (err) {
+      const isTimeout = err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError");
+      if (attempt === maxAttempts) {
+        return {
+          ok: false,
+          code: isTimeout ? "TIMEOUT" : "PROVIDER_ERROR",
+          message: isTimeout
+            ? "AI intake timed out. Please enter your workload manually below."
+            : "AI intake could not parse your description right now. Please use the manual form below.",
+        };
+      }
+    }
+  }
+
+  return {
+    ok: false,
+    code: "PROVIDER_ERROR",
+    message: "AI intake failed. Please use the manual form below.",
+  };
+}
