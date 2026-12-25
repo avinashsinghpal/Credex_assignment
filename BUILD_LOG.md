@@ -6,12 +6,16 @@
 - Initialized **TokenTrim** (Meterline LLM Cost Optimizer) with Next.js App Router, strict TypeScript, Tailwind CSS, and `shadcn/ui` base components.
 - Configured ESLint, Prettier, Vitest, `.env.example`, and `.github/workflows/ci.yml` (lint, type-check, and tests on push to `main`).
 - Created all 13 required root documentation stubs matching the assignment specification.
+- Researched official provider pricing (2026-12-25) across OpenAI, Anthropic, Google Gemini, Mistral, DeepSeek, and Together AI (open-weight Llama), and built typed `src/data/models.ts` and `src/data/tiers.ts` with automated validation tests.
 
 **Assumptions made:**
 - Chose **TokenTrim** as the product name for Meterline's LLM Cost Optimizer.
 - Used `npm` (v11.20.0) as the package manager since `pnpm` is not installed in the local environment.
 - Configured `.env.example` with provider-agnostic `LLM_PROVIDER`, `LLM_MODEL`, and `LLM_API_KEY` so the intake LLM can be swapped without code changes.
 - Treated `BUILD_LOG.md` hours and `CUSTOMER_CONVERSATIONS.md` as `TODO` placeholders for the author to fill in honestly.
+- Selected Together AI instead of Groq for the hosted open-weight provider because Groq's Llama 3.1 8B / 3.3 70B models are currently gated behind Enterprise "Contact Sales" rather than public per-token pricing; marked Together AI Llama per-token prices as `UNVERIFIED` on the direct Together table (sourced via LiteLLM/AIPricing).
+- Recorded DeepSeek's 2 active API models (`deepseek-v4-pro` and `deepseek-flash`) at off-peak USD rates (`deepseek-chat` and `deepseek-reasoner` are retired).
+- Used 5-minute TTL cache write rates for Anthropic and short-context (<=272k) rates for OpenAI as the standard baseline in `models.ts`.
 
 **Learned:**
 - Separating `/src/engine` with zero framework imports from day one keeps the deterministic cost math cleanly isolated from Next.js and AI intake.
