@@ -147,15 +147,27 @@ export async function parseWorkloadWithLlm(
   }
 
   const rawProvider = (process.env.LLM_PROVIDER ?? "openai").toLowerCase();
-  const provider: LlmProvider =
-    rawProvider === "anthropic" || rawProvider === "google" ? rawProvider : "openai";
+  const rawModel = process.env.LLM_MODEL?.trim() ?? "";
+  let provider: LlmProvider =
+    rawProvider === "anthropic" || rawProvider === "google" || rawProvider === "gemini"
+      ? rawProvider === "gemini"
+        ? "google"
+        : rawProvider
+      : "openai";
+
+  if (rawModel.toLowerCase().startsWith("gemini") || apiKey.startsWith("AIza")) {
+    provider = "google";
+  } else if (rawModel.toLowerCase().startsWith("claude") || apiKey.startsWith("sk-ant-")) {
+    provider = "anthropic";
+  }
+
   const defaultModel =
     provider === "anthropic"
       ? "claude-haiku-5-5"
       : provider === "google"
-        ? "gemini-3.1-flash-lite"
-        : "gpt-6-luna";
-  const model = process.env.LLM_MODEL?.trim() || defaultModel;
+        ? "gemini-2.5-flash"
+        : "gpt-4o-mini";
+  const model = rawModel || defaultModel;
 
   const systemPrompt = buildIntakeSystemPrompt();
   const userPrompt = buildIntakeUserPrompt(sanitizedDescription);
