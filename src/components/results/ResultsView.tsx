@@ -210,11 +210,11 @@ export function ResultsView({
         </Card>
       </div>
 
-      {/* Row 3: 8-col Lever Chart + 4-col Ranked Savings Split */}
+        {/* Row 3: 8-col Lever Chart + 4-col Ranked Savings Split (MaterialM EarningReports anatomy) */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <Card className="rounded-xl border shadow-sm lg:col-span-8">
+        <Card className="rounded-2xl border shadow-[0px_1px_4px_0px_rgba(133,146,173,0.2)] dark:shadow-none lg:col-span-8">
           <CardHeader>
-            <CardTitle className="text-base font-semibold">Savings by optimization lever</CardTitle>
+            <CardTitle className="text-lg font-semibold">Savings by optimization lever</CardTitle>
             <CardDescription>
               Sequential attribution ensures zero double-counting across levers.
             </CardDescription>
@@ -224,18 +224,18 @@ export function ResultsView({
           </CardContent>
         </Card>
 
-        <Card className="rounded-xl border shadow-sm lg:col-span-4">
-          <CardHeader>
-            <CardTitle className="text-base font-semibold">Savings split</CardTitle>
+        <Card className="rounded-2xl border shadow-[0px_1px_4px_0px_rgba(133,146,173,0.2)] dark:shadow-none lg:col-span-4">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-lg font-semibold">Savings split</CardTitle>
             <CardDescription>Ranked contribution to monthly savings.</CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
+          <CardContent className="divide-y divide-border pt-0">
             {rankedLevers.map((item) => (
-              <div key={item.key} className="space-y-1.5">
-                <div className="flex items-center justify-between text-xs">
+              <div key={item.key} className="space-y-2 py-3.5 first:pt-2 last:pb-0">
+                <div className="flex items-center justify-between gap-2 text-xs">
                   <span className="font-medium text-foreground">{item.label}</span>
-                  <span className="font-mono text-muted-foreground tabular-nums">
-                    {formatUsd(item.amount)} ({Math.round(item.percentOfSavings)}%)
+                  <span className={`${item.chipClass} rounded-full px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums`}>
+                    {formatUsd(item.amount)} · {Math.round(item.percentOfSavings)}%
                   </span>
                 </div>
                 <div className="h-2 w-full overflow-hidden rounded-full bg-muted">

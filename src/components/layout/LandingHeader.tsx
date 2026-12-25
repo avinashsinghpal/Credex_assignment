@@ -18,7 +18,7 @@ export function LandingHeader() {
 
   return (
     <header className="fixed top-0 right-0 left-0 z-50 p-4">
-      <div className="mx-auto flex max-w-7xl items-center justify-between rounded-full border border-white/10 bg-black/20 px-5 py-2.5 backdrop-blur-md">
+      <div className="mx-auto flex max-w-7xl items-center justify-between rounded-full border border-white/10 bg-black/20 p-4 backdrop-blur-md">
         <Link
           href="/"
           className="text-xl font-bold tracking-tight text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:rounded-full px-1"
