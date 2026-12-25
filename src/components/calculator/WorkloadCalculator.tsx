@@ -39,6 +39,7 @@ import {
   type PersistedWorkloadLine,
 } from "@/store/workload-store";
 import { ResultsView } from "@/components/results/ResultsView";
+import { SaveReportCard } from "@/components/results/SaveReportCard";
 
 const MAX_CHARS = 1500;
 const EXAMPLE_DESCRIPTION =
@@ -104,6 +105,7 @@ export function WorkloadCalculator() {
   const [isParsing, setIsParsing] = useState(false);
   const [intakeError, setIntakeError] = useState<string | null>(null);
   const [showAiReview, setShowAiReview] = useState(false);
+  const [alertOnlyMode, setAlertOnlyMode] = useState(false);
 
   const form = useForm<{ lines: ValidatedWorkloadLine[] }>({
     resolver: zodResolver(WorkloadInputSchema),
@@ -571,7 +573,22 @@ export function WorkloadCalculator() {
         </form>
       )}
 
-      {analysisResult && <ResultsView result={analysisResult} />}
+      {analysisResult && (
+        <ResultsView
+          result={analysisResult}
+          onLowSavingsNotifyClick={() => {
+            setAlertOnlyMode(true);
+            document.getElementById("save-report")?.scrollIntoView({ behavior: "smooth" });
+          }}
+          footerSlot={
+            <SaveReportCard
+              lines={watchedLines}
+              alertOnlyMode={alertOnlyMode || analysisResult.isLowSavings}
+              showMeterlineCta={analysisResult.showMeterlineCta}
+            />
+          }
+        />
+      )}
     </div>
   );
 }
