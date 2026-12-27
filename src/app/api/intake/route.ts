@@ -8,7 +8,6 @@ import {
 import { parseWorkloadWithLlm } from "@/lib/server/llm-client";
 import { checkRateLimit, reserveDailyLlmSpend } from "@/lib/server/rate-limit";
 
-export const runtime = "nodejs";
 export const maxDuration = 25;
 
 const IntakeRequestSchema = z.object({
