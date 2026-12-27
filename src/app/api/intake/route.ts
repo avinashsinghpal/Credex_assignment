@@ -97,7 +97,7 @@ export async function POST(request: Request) {
     const status =
       result.code === "AI_DISABLED" ? 503 : result.code === "TIMEOUT" ? 504 : 502;
     return NextResponse.json(
-      { error: { code: result.code, message: result.message } },
+      { error: { code: result.code, message: result.message, detail: result.detail } },
       { status }
     );
   }

@@ -14,6 +14,7 @@ export type IntakeCallResult =
       ok: false;
       code: "AI_DISABLED" | "TIMEOUT" | "INVALID_OUTPUT" | "PROVIDER_ERROR";
       message: string;
+      detail?: string;
     };
 
 function stripJsonFences(raw: string): string {
@@ -182,12 +183,20 @@ export async function parseWorkloadWithLlm(
   const userPrompt = buildIntakeUserPrompt(sanitizedDescription);
 
   const maxAttempts = 2; // Initial call + at most 1 retry
+  let activeModel = model;
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
     try {
-      const rawText = await callProviderOnce(provider, model, apiKey, systemPrompt, userPrompt);
+      const rawText = await callProviderOnce(
+        provider,
+        activeModel,
+        apiKey,
+        systemPrompt,
+        userPrompt
+      );
       const cleaned = stripJsonFences(rawText);
-      const parsedJson: unknown = JSON.parse(cleaned);
-      const validated = IntakeResponseSchema.safeParse(parsedJson);
+      const parsedRaw: unknown = JSON.parse(cleaned);
+      const normalized = Array.isArray(parsedRaw) ? { lines: parsedRaw } : parsedRaw;
+      const validated = IntakeResponseSchema.safeParse(normalized);
       if (validated.success) {
         return { ok: true, data: validated.data };
       }
@@ -198,10 +207,16 @@ export async function parseWorkloadWithLlm(
           code: "INVALID_OUTPUT",
           message:
             "AI intake returned an unexpected structure. Please review or enter your workload manually.",
+          detail: validated.error.issues[0]?.message,
         };
       }
     } catch (err) {
-      console.error(`[intake] Attempt ${attempt} failed (${provider}/${model}):`, err);
+      const errMsg = err instanceof Error ? err.message : String(err);
+      console.error(`[intake] Attempt ${attempt} failed (${provider}/${activeModel}):`, err);
+      // If Gemini returns 404 for a stale model name, fall back to gemini-2.5-flash on retry
+      if (attempt === 1 && provider === "google" && /404/.test(errMsg) && activeModel !== "gemini-2.5-flash") {
+        activeModel = "gemini-2.5-flash";
+      }
       const isTimeout = err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError");
       if (attempt === maxAttempts) {
         return {
@@ -210,6 +225,7 @@ export async function parseWorkloadWithLlm(
           message: isTimeout
             ? "AI intake timed out. Please enter your workload manually below."
             : "AI intake could not parse your description right now. Please use the manual form below.",
+          detail: errMsg.slice(0, 180),
         };
       }
     }
