@@ -28,6 +28,26 @@
 - Used `#9aa7b8` for dark-mode muted text on `#1A2537` cards (ensuring >= 4.5:1 WCAG contrast) and darkened tinted-chip text via `color-mix(in oklab, <accent> 45-55%, black)` in light mode.
 - Pinned copyright year `2026` in `LandingFooter` to satisfy Next.js 16 Cache Components static prerendering of `/`.
 
+## Day 3 — 2026-12-27
+**Hours worked:** TODO
+**Shipped today:**
+- Diagnosed and fixed `POST /api/intake` 502 Bad Gateway in production: switched Gemini adapter to `generativelanguage.googleapis.com/v1beta/models/{model}:generateContent` with `x-goog-api-key` header auth (no `?key=` query param, no Vertex Express routing), added `runtime = "nodejs"` and `maxDuration = 25`, replaced generic 502s with typed error codes (`invalid_input`, `invalid_llm_output`, `rate_limited`, `provider_rate_limited`, `ai_paused`, `not_configured`, `provider_auth_failed`, `invalid_model`, `timeout`, `provider_error`), added secret-redacted structured logging, and built `scripts/check-llm.ts`.
+- Verified live against Google AI Studio with `LLM_MODEL=gemini-3.5-flash-lite` (200 OK in 1.6s, parsed 2 lines for the support bot + nightly ticket tagging example).
+- Expanded `src/app/api/intake/route.test.ts` to 9 tests (32 total across 7 files) and updated `TESTS.md`.
+
+**Assumptions made:**
+- `LLM_PROVIDER`, `LLM_MODEL`, and `LLM_API_KEY` are all required for AI intake; if any is missing, `/api/intake` returns `503 not_configured` and the UI falls back to the manual form.
+- `gemini-2.5-flash` is deprecated/unavailable to new users (404 from Google API); `gemini-3.5-flash-lite` is the recommended active Flash-Lite model.
+
+**Learned:**
+- Google AI Studio `AQ.*` keys work directly on `generativelanguage.googleapis.com` when passed in the `x-goog-api-key` header—routing `AQ.*` keys to `aiplatform.googleapis.com` caused unnecessary 403s, and `gemini-2.5-flash` caused 404s.
+
+**Stuck on:**
+- Nothing blocking; awaiting Vercel env var update (`LLM_MODEL=gemini-3.5-flash-lite`) + redeploy.
+
+**Tomorrow:**
+- Final submission review (live Vercel URL, `CUSTOMER_CONVERSATIONS.md`, `RETRO.md`, and `README.md` screenshots).
+
 **Learned:**
 - Separating `/src/engine` with zero framework imports from day one keeps the deterministic cost math cleanly isolated from Next.js and AI intake.
 
