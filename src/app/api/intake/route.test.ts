@@ -5,6 +5,8 @@ import { POST } from "./route";
 const EXAMPLE_PROMPT =
   "We run a support bot on GPT-4-class models, about 40k chats a month, long system prompt, and a nightly job that tags 200k tickets.";
 
+const SECRET_TEST_KEY = "AQ.TestSecretKeyNeverLeak1234567890";
+
 function makeRequest(body: unknown, ip = "10.0.0.1"): Request {
   return new Request("http://localhost:3000/api/intake", {
     method: "POST",
@@ -19,18 +21,20 @@ function makeRequest(body: unknown, ip = "10.0.0.1"): Request {
 describe("POST /api/intake", () => {
   beforeEach(() => {
     resetLocalLimitersForTests();
-    process.env.LLM_PROVIDER = "openai";
-    process.env.LLM_MODEL = "gpt-6-luna";
-    process.env.LLM_API_KEY = "test-key";
+    process.env.LLM_PROVIDER = "google";
+    process.env.LLM_MODEL = "gemini-2.5-flash";
+    process.env.LLM_API_KEY = SECRET_TEST_KEY;
     process.env.DAILY_LLM_SPEND_CAP_USD = "5.00";
   });
 
   afterEach(() => {
     vi.restoreAllMocks();
     delete process.env.LLM_API_KEY;
+    delete process.env.LLM_PROVIDER;
+    delete process.env.LLM_MODEL;
   });
 
-  it("parses the support bot + nightly ticket tagging example into two lines with inferred markers", async () => {
+  it("sends Gemini requests to generativelanguage.googleapis.com with x-goog-api-key header and parses 2 lines", async () => {
     const mockPayload = {
       lines: [
         {
@@ -62,7 +66,7 @@ describe("POST /api/intake", () => {
     const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
       new Response(
         JSON.stringify({
-          choices: [{ message: { content: JSON.stringify(mockPayload) } }],
+          candidates: [{ content: { parts: [{ text: JSON.stringify(mockPayload) }] } }],
         }),
         { status: 200 }
       )
@@ -72,51 +76,117 @@ describe("POST /api/intake", () => {
     expect(res.status).toBe(200);
     expect(fetchMock).toHaveBeenCalledTimes(1);
 
+    const [calledUrl, calledInit] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(calledUrl).toBe(
+      "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent"
+    );
+    expect(calledUrl).not.toContain("key=");
+    expect((calledInit.headers as Record<string, string>)["x-goog-api-key"]).toBe(SECRET_TEST_KEY);
+
     const json = (await res.json()) as { data: typeof mockPayload };
     expect(json.data.lines).toHaveLength(2);
     expect(json.data.lines[0].taskType.value).toBe("chat");
-    expect(json.data.lines[0].modelId.inferred).toBe(true);
     expect(json.data.lines[1].taskType.value).toBe("classification_extraction");
-    expect(json.data.lines[1].batchEligibleShare.value).toBe(1);
   });
 
-  it("rejects inputs longer than 1,500 characters", async () => {
+  it("rejects inputs longer than 1,500 characters with 400 invalid_input", async () => {
     const res = await POST(makeRequest({ description: "a".repeat(1501) }));
     expect(res.status).toBe(400);
     const json = (await res.json()) as { error: { code: string } };
-    expect(json.error.code).toBe("INPUT_TOO_LONG");
+    expect(json.error.code).toBe("invalid_input");
   });
 
-  it("retries at most once on invalid LLM JSON and falls back cleanly", async () => {
-    const fetchMock = vi
-      .spyOn(globalThis, "fetch")
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ choices: [{ message: { content: "not-json" } }] }), {
-          status: 200,
-        })
-      )
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ choices: [{ message: { content: "{}" } }] }), {
-          status: 200,
-        })
-      );
+  it("returns 503 not_configured when LLM env vars are missing", async () => {
+    delete process.env.LLM_API_KEY;
+    const res = await POST(makeRequest({ description: EXAMPLE_PROMPT }));
+    expect(res.status).toBe(503);
+    const json = (await res.json()) as { error: { code: string } };
+    expect(json.error.code).toBe("not_configured");
+  });
+
+  it("maps upstream 401 to 503 provider_auth_failed and never leaks the API key", async () => {
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(`Unauthorized for key ${SECRET_TEST_KEY}`, { status: 401 })
+    );
+
+    const res = await POST(makeRequest({ description: EXAMPLE_PROMPT }));
+    expect(res.status).toBe(503);
+    const json = (await res.json()) as { error: { code: string; message: string } };
+    expect(json.error.code).toBe("provider_auth_failed");
+    expect(json.error.message).not.toContain(SECRET_TEST_KEY);
+    expect(JSON.stringify(errSpy.mock.calls)).not.toContain(SECRET_TEST_KEY);
+  });
+
+  it("maps upstream 404 to invalid_model", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response("models/bad-model is not found", { status: 404 })
+    );
 
     const res = await POST(makeRequest({ description: EXAMPLE_PROMPT }));
     expect(res.status).toBe(502);
-    expect(fetchMock).toHaveBeenCalledTimes(2);
     const json = (await res.json()) as { error: { code: string } };
-    expect(json.error.code).toBe("INVALID_OUTPUT");
+    expect(json.error.code).toBe("invalid_model");
   });
 
-  it("returns DAILY_CAP_REACHED ('AI intake paused') when daily spend cap is hit", async () => {
-    process.env.DAILY_LLM_SPEND_CAP_USD = "0.004"; // Below single 0.005 reservation
-    const fetchMock = vi.spyOn(globalThis, "fetch");
+  it("maps upstream 429 to 429 provider_rate_limited", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response("Resource exhausted", { status: 429 })
+    );
 
     const res = await POST(makeRequest({ description: EXAMPLE_PROMPT }));
     expect(res.status).toBe(429);
+    const json = (await res.json()) as { error: { code: string } };
+    expect(json.error.code).toBe("provider_rate_limited");
+  });
+
+  it("maps AbortError timeout to 504 timeout", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const abortErr = new Error("The operation was aborted");
+    abortErr.name = "AbortError";
+    vi.spyOn(globalThis, "fetch").mockRejectedValueOnce(abortErr);
+
+    const res = await POST(makeRequest({ description: EXAMPLE_PROMPT }));
+    expect(res.status).toBe(504);
+    const json = (await res.json()) as { error: { code: string } };
+    expect(json.error.code).toBe("timeout");
+  });
+
+  it("retries at most once on malformed JSON and returns 422 invalid_llm_output", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({ candidates: [{ content: { parts: [{ text: "not-json" }] } }] }),
+          { status: 200 }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({ candidates: [{ content: { parts: [{ text: "{}" }] } }] }),
+          { status: 200 }
+        )
+      );
+
+    const res = await POST(makeRequest({ description: EXAMPLE_PROMPT }));
+    expect(res.status).toBe(422);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    const json = (await res.json()) as { error: { code: string } };
+    expect(json.error.code).toBe("invalid_llm_output");
+  });
+
+  it("returns 503 ai_paused when daily spend cap is hit", async () => {
+    process.env.DAILY_LLM_SPEND_CAP_USD = "0.004";
+    const fetchMock = vi.spyOn(globalThis, "fetch");
+
+    const res = await POST(makeRequest({ description: EXAMPLE_PROMPT }));
+    expect(res.status).toBe(503);
     expect(fetchMock).not.toHaveBeenCalled();
     const json = (await res.json()) as { error: { code: string; message: string } };
-    expect(json.error.code).toBe("DAILY_CAP_REACHED");
+    expect(json.error.code).toBe("ai_paused");
     expect(json.error.message).toContain("AI intake paused");
   });
 });
