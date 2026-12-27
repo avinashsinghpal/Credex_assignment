@@ -8,6 +8,9 @@ import {
 import { parseWorkloadWithLlm } from "@/lib/server/llm-client";
 import { checkRateLimit, reserveDailyLlmSpend } from "@/lib/server/rate-limit";
 
+export const runtime = "nodejs";
+export const maxDuration = 25;
+
 const IntakeRequestSchema = z.object({
   description: z.string(),
 });
@@ -27,7 +30,7 @@ export async function POST(request: Request) {
     body = await request.json();
   } catch {
     return NextResponse.json(
-      { error: { code: "INVALID_JSON", message: "Invalid JSON request body." } },
+      { error: { code: "invalid_input", message: "Invalid JSON request body." } },
       { status: 400 }
     );
   }
@@ -35,7 +38,7 @@ export async function POST(request: Request) {
   const parsed = IntakeRequestSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: { code: "INVALID_INPUT", message: "Please provide a workload description." } },
+      { error: { code: "invalid_input", message: "Please provide a workload description." } },
       { status: 400 }
     );
   }
@@ -45,7 +48,7 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         error: {
-          code: "INVALID_INPUT",
+          code: "invalid_input",
           message: `Please enter at least ${MIN_INTAKE_CHARS} characters describing your workload.`,
         },
       },
@@ -56,7 +59,7 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         error: {
-          code: "INPUT_TOO_LONG",
+          code: "invalid_input",
           message: `Description exceeds the ${MAX_INTAKE_CHARS}-character limit.`,
         },
       },
@@ -70,7 +73,7 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         error: {
-          code: "RATE_LIMITED",
+          code: "rate_limited",
           message: "Too many AI intake requests. Please wait a minute or use the manual form.",
         },
       },
@@ -83,22 +86,20 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         error: {
-          code: "DAILY_CAP_REACHED",
+          code: "ai_paused",
           message:
             "AI intake paused: daily budget cap reached. Please use the manual form below.",
         },
       },
-      { status: 429 }
+      { status: 503 }
     );
   }
 
   const result = await parseWorkloadWithLlm(sanitized);
   if (!result.ok) {
-    const status =
-      result.code === "AI_DISABLED" ? 503 : result.code === "TIMEOUT" ? 504 : 502;
     return NextResponse.json(
-      { error: { code: result.code, message: result.message, detail: result.detail } },
-      { status }
+      { error: { code: result.code, message: result.message } },
+      { status: result.httpStatus }
     );
   }
 

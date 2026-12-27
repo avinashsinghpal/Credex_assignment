@@ -145,12 +145,15 @@ export function WorkloadCalculator() {
         | { error: { code: string; message: string } };
 
       if (!res.ok || "error" in payload) {
+        const errCode = "error" in payload ? payload.error.code : "provider_error";
         const msg =
           "error" in payload
             ? payload.error.message
             : "AI intake unavailable. Switched to the manual form below.";
         setIntakeError(msg);
-        setActiveTab("manual");
+        if (errCode !== "invalid_input") {
+          setActiveTab("manual");
+        }
         return;
       }
 
